@@ -17,66 +17,85 @@ export default async function transformInPost(data: TransformInPostParams) {
         throw new AppError("Falta informação para criar o post!", 400);
     }
 
-    const idea = await prisma.idea.findUnique({
-        where: { id: ideaId },
-    });
+    return prisma.$transaction(async (tx) => {
 
-    if (!idea) {
-        throw new AppError("Ideia não encontrada!", 404);
-    }
+        const idea = await tx.idea.findUnique({
+            where: { id: ideaId },
+        });
 
-    if (idea.userId !== userId) {
-        throw new AppError("Você não tem permissão para transformar essa ideia!", 403);
-    }
+        if (!idea) {
+            throw new AppError("Ideia não encontrada!", 404);
+        }
 
-    if (idea.isPlanned) {
-        throw new AppError("Essa ideia já foi transformada em post!", 400);
-    }
+        if (idea.userId !== userId) {
+            throw new AppError(
+                "Você não tem permissão para transformar essa ideia!",
+                403
+            );
+        }
 
-    let categoryName = "Sem categoria";
-
-    if (categoryId) {
-        const category = await prisma.category.findFirst({
+        // Impede transformações duplicadas, inclusive simultâneas.
+        const updatedIdea = await tx.idea.updateMany({
             where: {
-                id: categoryId,
+                id: ideaId,
                 userId,
+                isPlanned: false,
+            },
+            data: {
+                isPlanned: true,
             },
         });
 
-        if (!category) {
-            throw new AppError("Categoria não encontrada!", 404);
+        if (updatedIdea.count === 0) {
+            throw new AppError(
+                "Essa ideia já foi transformada em post!",
+                400
+            );
         }
 
-        categoryName = category.name;
-    } else if (idea.categoryId) {
-        const category = await prisma.category.findUnique({
-            where: { id: idea.categoryId },
-        });
+        let categoryName = "Sem categoria";
 
-        if (category) {
+        if (categoryId) {
+            const category = await tx.category.findFirst({
+                where: {
+                    id: categoryId,
+                    userId,
+                },
+            });
+
+            if (!category) {
+                throw new AppError("Categoria não encontrada!", 404);
+            }
+
             categoryName = category.name;
+
+        } else if (idea.categoryId) {
+            const category = await tx.category.findFirst({
+                where: {
+                    id: idea.categoryId,
+                    userId,
+                },
+            });
+
+            if (category) {
+                categoryName = category.name;
+            }
         }
-    }
 
-    const post = await CreatePost({
-        title: idea.title,
-        content: idea.content,
-        type: "convert",
-        status,
-        date: new Date().toISOString(),
-        ideaId: idea.id,
-        userId,
-        categoryName,
+        const post = await CreatePost(
+            {
+                title: idea.title,
+                content: idea.content,
+                type: "convert",
+                status,
+                date: new Date().toISOString(),
+                ideaId: idea.id,
+                userId,
+                categoryName,
+            },
+            tx
+        );
+
+        return post;
     });
-
-    if (!post) {
-        throw new AppError("Erro ao criar o post a partir da ideia!", 500);
-    }
-
-    await prisma.idea.update({
-        where: { id: idea.id },
-        data: { isPlanned: true },
-    });
-
-    return post;
 }

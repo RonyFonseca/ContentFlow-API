@@ -1,7 +1,9 @@
 
 import 'dotenv/config';
 
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
+import AppError from './utils/AppError.js';
+
 import cors from 'cors';
 
 import userRouter from './Router/userRouter.js';
@@ -12,6 +14,7 @@ import notificationRouter from './Router/NotificationRouter.js';
 
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs-swagger/swagger.js';
+
 
 const app = express();
 
@@ -53,6 +56,24 @@ app.use('/api', postRouter);
 app.use('/api', categoryRouter);
 app.use('/api', ideiaRouter);
 app.use('/api', notificationRouter);
+
+
+app.use(
+    (err: Error, _req: Request, res: Response, _next: NextFunction) => {
+        console.error("Erro na API:", err);
+
+        if (err instanceof AppError) {
+            return res.status(err.statusCode).json({
+                message: err.message,
+            });
+        }
+
+        return res.status(500).json({
+            message: "Erro interno do servidor!",
+        });
+    }
+);
+
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor rodando na porta ${PORT}`);
