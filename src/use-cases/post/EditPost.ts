@@ -42,7 +42,6 @@ export default async function EditPost(data: EditPostData) {
         );
     }
 
-    // Preserva a ideia atual caso o frontend não envie ideaId
     const novaIdeiaId =
         ideaId === undefined ? postExist.ideaId : ideaId;
 
@@ -63,7 +62,6 @@ export default async function EditPost(data: EditPostData) {
             );
         }
 
-        // Impede que uma ideia já vinculada a outro post seja reutilizada
         if (
             novaIdeiaId !== postExist.ideaId &&
             await prisma.post.findUnique({
@@ -77,7 +75,6 @@ export default async function EditPost(data: EditPostData) {
         }
     }
 
-    // Busca ou cria a categoria
     let category = await prisma.category.findUnique({
         where: {
             userId_name: {
@@ -96,7 +93,6 @@ export default async function EditPost(data: EditPostData) {
         });
     }
 
-    // Atualiza o post
     const postUpdated = await prisma.post.update({
         where: { id: data.id },
         data: {
@@ -110,7 +106,6 @@ export default async function EditPost(data: EditPostData) {
         },
     });
 
-    // Atualiza a ideia somente se continuar sendo a mesma
     if (
         postExist.ideaId &&
         postExist.ideaId === novaIdeiaId
@@ -127,7 +122,6 @@ export default async function EditPost(data: EditPostData) {
         });
     }
 
-    // Desvincula as imagens da ideia anterior do post
     if (
         postExist.ideaId &&
         postExist.ideaId !== novaIdeiaId
@@ -143,7 +137,7 @@ export default async function EditPost(data: EditPostData) {
         });
     }
 
-    // Associa as imagens da nova ideia ao post
+
     if (novaIdeiaId) {
         await prisma.image.updateMany({
             where: {

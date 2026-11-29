@@ -144,7 +144,8 @@ class postController {
     }
 
     async editPost(req: any, res: any) {
-        const {idPost} = req.params;
+        const { idPost } = req.params;
+
         const {
             title,
             content,
@@ -156,18 +157,29 @@ class postController {
         } = req.body;
 
         const userId = req.user.userId;
-        const img = req.file;
+        const image = req.file;
 
         if (!idPost) {
-            return res.status(400).json({ error: "ID do post não fornecido." });
+            return res.status(400).json({
+                error: "ID do post não fornecido."
+            });
         }
 
         if (!title || !content || !type || !status || !date || !categoryName) {
-            return res.status(400).json({ error: "Faltam informações obrigatórias." });
+            return res.status(400).json({
+                error: "Faltam informações obrigatórias."
+            });
         }
 
-
         try {
+            let imageUploadResult = null;
+
+            // Envia a nova imagem ao Supabase
+            if (image) {
+                imageUploadResult = await uploadImage(image);
+            }
+
+            // Atualiza os dados do post
             const post = await EditPost({
                 id: idPost,
                 title,
@@ -177,24 +189,34 @@ class postController {
                 date,
                 userId,
                 categoryName,
-                imageUrl: img ? img.path : undefined,
                 ideaId
             });
+
+            // Registra a nova imagem no banco
+            if (image && imageUploadResult) {
+                await CreateImage({
+                    path: imageUploadResult.path,
+                    mimeType: image.mimetype,
+                    size: image.size,
+                    postId: post.id
+                });
+            }
 
             return res.status(200).json({
                 message: "Post editado com sucesso!",
                 post
             });
+
         } catch (error) {
             if (error instanceof AppError) {
-                return res.status(error.statusCode).json({ 
-                    error: error.message 
+                return res.status(error.statusCode).json({
+                    error: error.message
                 });
             }
 
             console.error("Erro ao editar post:", error);
 
-            return res.status(500).json({ 
+            return res.status(500).json({
                 error: "Erro interno ao editar post."
             });
         }
