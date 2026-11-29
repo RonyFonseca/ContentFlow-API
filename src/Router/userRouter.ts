@@ -1,9 +1,30 @@
 
 import express from 'express';
 import userController from '../Controller/userController.js';
+import jwtValidate from '../midleware/jwtValidate.js';
 
 const router = express.Router();
 const userControllerInstance = new userController();
+
+/**
+ * @swagger
+ * /me:
+ *   get:
+ *     summary: Obter informações do usuário logado
+ *     description: Retorna as informações do usuário autenticado.
+ *     tags: [Usuários]
+ *     security:
+ *       - bearerAuth: []
+ *
+ *     responses:
+ *       200:
+ *         description: Informações do usuário obtidas com sucesso
+ *       401:
+ *         description: Não autorizado
+ *       500:
+ *         description: Erro interno
+ */
+router.get('/me', jwtValidate, userControllerInstance.getMe);
 
 /**
  * @swagger

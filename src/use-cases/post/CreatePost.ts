@@ -1,6 +1,7 @@
 
 import prisma from "../../lib/prisma.js";
 import AppError from "../../utils/AppError.js";
+import type { Prisma } from "@prisma/client";
 
 type CreatePostData = {
     title: string;
@@ -13,7 +14,12 @@ type CreatePostData = {
     categoryName: string;
 };
 
-export default async function CreatePost(data: CreatePostData) {
+type PrismaClientType = Prisma.TransactionClient | typeof prisma;
+
+export default async function CreatePost(
+    data: CreatePostData,
+    db: PrismaClientType = prisma
+) {
     const {
         title,
         content,
@@ -37,7 +43,7 @@ export default async function CreatePost(data: CreatePostData) {
         throw new AppError("Falta informação!", 400);
     }
 
-    const userExist = await prisma.user.findUnique({
+    const userExist = await db.user.findUnique({
         where: { id: userId },
     });
 
@@ -45,50 +51,44 @@ export default async function CreatePost(data: CreatePostData) {
         throw new AppError("O autor não existe!", 404);
     }
 
-    let category = await prisma.category.findUnique({
+    const category = await db.category.upsert({
         where: {
             userId_name: {
                 userId,
                 name: categoryName,
             },
         },
+        update: {},
+        create: {
+            name: categoryName,
+            userId,
+        },
     });
 
-    if (!category) {
-        category = await prisma.category.create({
-            data: {
-                name: categoryName,
-                userId,
+    const images = ideaId
+        ? await db.image.findMany({
+            where: { ideaId },
+            select: { id: true },
+        })
+        : [];
+
+    return db.post.create({
+        data: {
+            title,
+            content,
+            userId,
+            status,
+            type,
+            date,
+            categoryId: category.id,
+            ideaId: ideaId ?? null,
+
+            images: {
+                connect: images,
             },
-        });
-    }
-
-    return prisma.post.create({
-    data: {
-        title,
-        content,
-        userId,
-        status,
-        type,
-        date,
-        categoryId: category.id,
-        ideaId: ideaId ?? null,
-
-        images: ideaId
-            ? {
-                connect: await prisma.image.findMany({
-                    where: {
-                        ideaId,
-                    },
-                    select: {
-                        id: true,
-                    },
-                }),
-            }
-            : undefined,
-    },
-    include: {
-        images: true,
-    },
-});
+        },
+        include: {
+            images: true,
+        },
+    });
 }

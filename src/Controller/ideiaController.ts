@@ -8,7 +8,7 @@ import TransformIdeiaIntoPost from "../use-cases/ideias/TranformInPost.js";
 
 import { uploadImage } from "../use-cases/img/UploadImage.js";
 import CreateImage from "../use-cases/img/CreateImage.js";
-import { Request, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 
 export default class IdeiaController {
 
@@ -64,39 +64,38 @@ export default class IdeiaController {
 
     
     
-    async transformInPost(req: Request, res: Response) {
-        const { type, status, date, categoryId } = req.body;
-        const ideaId = req.params.id;
-        const userId = req.user!.userId;
+    
+    async transformInPost(req: Request, res: Response, next: NextFunction) {
+        try {
+            const { status, categoryId } = req.body;
+            const ideaId = req.params.id;
+            const userId = req.user!.userId;
 
-        const image = req.file;
-
-        let imageUploadResult;
-
-        if (image) {
-            imageUploadResult = await uploadImage(image);
-        }
-
-        const post = await TransformIdeiaIntoPost({
-            ideaId,
-            userId,
-            status: req.body.status
-        });
-
-        if(!post) {
-            return res.status(500).json({ message: "Erro ao criar o post a partir da ideia!" });
-        }
-
-        if (image && imageUploadResult) {
-            await CreateImage({
-                path: imageUploadResult.path,
-                mimeType: image.mimetype,
-                size: image.size,
-                postId: post.id
+            const post = await TransformIdeiaIntoPost({
+                ideaId,
+                userId,
+                status,
+                categoryId,
             });
-        }
 
-        return res.status(201).json(post);
+            // O upload acontece somente depois da transformação.
+            if (req.file) {
+                const imageUploadResult = await uploadImage(req.file);
+
+                await CreateImage({
+                    path: imageUploadResult.path,
+                    mimeType: req.file.mimetype,
+                    size: req.file.size,
+                    postId: post.id,
+                });
+            }
+
+            return res.status(201).json(post);
+
+        } catch (error) {
+            return next(error);
+        }
     }
+
 
 }

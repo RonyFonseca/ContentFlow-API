@@ -55,6 +55,8 @@ export default async function CreateUser(data: CreateUserData) {
 
     return {
         token,
-        name: user.name
+        name: user.name,
+        email: user.email,
+        id: user.id
     };
 }
