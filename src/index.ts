@@ -1,34 +1,52 @@
-import express from 'express'; 
-import cors from 'cors'; 
+
+import 'dotenv/config';
+
+import express from 'express';
+import cors from 'cors';
 
 import userRouter from './Router/userRouter.js';
-import postRouter from './Router/postRouter.js'; 
+import postRouter from './Router/postRouter.js';
 import categoryRouter from './Router/categoryRouter.js';
 import ideiaRouter from './Router/ideiaRouter.js';
-import notificationRouter from "./Router/NotificationRouter.js";
+import notificationRouter from './Router/NotificationRouter.js';
 
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs-swagger/swagger.js';
 
-import dotenv from 'dotenv';
-
-dotenv.config();
 const app = express();
 
+const PORT = Number(process.env.PORT) || 5000;
+
+// Origens autorizadas
+const allowedOrigins = (
+  process.env.CORS_ORIGINS || 'http://localhost:3000'
+)
+  .split(',')
+  .map(origin => origin.trim());
+
 app.use(cors({
-  origin: "http://localhost:3000",
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+  origin: (origin, callback) => {
+    // Permite aplicativos mobile sem origem de navegador
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error('Origem não permitida pelo CORS'));
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   credentials: true
 }));
 
 app.use(express.json());
 
-app.use(
-  '/api-docs',
-  swaggerUi.serve,
-  swaggerUi.setup(swaggerSpec)
-);
+// Rota para verificar se a API está online
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    message: 'ContentFlow API está funcionando!'
+  });
+});
 
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use('/api', userRouter);
 app.use('/api', postRouter);
@@ -36,10 +54,6 @@ app.use('/api', categoryRouter);
 app.use('/api', ideiaRouter);
 app.use('/api', notificationRouter);
 
-
-
-
-
-app.listen(5000, () => {
-  console.log("Servidor rodando em http://localhost:5000");
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Servidor rodando na porta ${PORT}`);
 });
