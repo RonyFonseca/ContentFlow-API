@@ -15,7 +15,16 @@ model User {
   password  String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
+  posts         Post[]
+  categories    Category[]
+  notifications Notification[]
   posts         Post[]
   categories    Category[]
   ideas         Idea[]
@@ -69,6 +78,8 @@ model Post {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  notification Notification?
+
   userId String
   user   User   @relation(fields: [userId], references: [id])
 
@@ -121,4 +132,24 @@ model Notification {
   @@index([userId, read])
   @@index([postId])
   @@index([ideaId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String   @unique
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String   @unique
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
