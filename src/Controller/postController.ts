@@ -1,4 +1,4 @@
-import GetAllPostsById from "../use-cases/post/GetAllPostsById.js";
+import GetAllPosts from "../use-cases/post/GetAllPosts.js";
 import CreatePost from "../use-cases/post/CreatePost.js";
 import DeletePost from "../use-cases/post/DeletePost.js";
 import UpdatePostStatus from "../use-cases/post/UpdatePostStatus.js";
@@ -8,12 +8,13 @@ import AppError from "../utils/AppError.js";
 import { uploadImage } from "../use-cases/img/UploadImage.js";
 import CreateImage from "../use-cases/img/CreateImage.js";
 import GetPostById from "../use-cases/post/GetPostById.js";
+import EditPost from "../use-cases/post/EditPost.js";
 
 class postController {
-    async getAllPostsById(req: any, res: any) {
+    async getAllPosts(req: any, res: any) {
         const userId = req.user.userId; 
 
-        const posts = await GetAllPostsById(userId);
+        const posts = await GetAllPosts(userId);
 
         return res.status(200).json({ posts });
     }
@@ -44,6 +45,7 @@ class postController {
         }
     }   
 
+
     async createPost(req: any, res: any) {
         const {
             title,
@@ -58,7 +60,22 @@ class postController {
 
         try {
             const image = req.file;
-            const imageUploadResult = await uploadImage(image);
+
+            console.log(
+                "Arquivo recebido:",
+                image ? {
+                    originalname: image.originalname,
+                    mimetype: image.mimetype,
+                    size: image.size
+                } : "Nenhuma imagem enviada"
+            );
+
+            let imageUploadResult = null;
+
+            // Só faz upload se uma imagem foi enviada
+            if (image) {
+                imageUploadResult = await uploadImage(image);
+            }
 
             const post = await CreatePost({
                 title,
@@ -70,12 +87,15 @@ class postController {
                 categoryName,
             });
 
-            await CreateImage({
-                path: imageUploadResult.path,
-                mimeType: image.mimetype,
-                size: image.size,
-                postId: post.id
-            });
+            // Só registra a imagem se ela foi enviada
+            if (image && imageUploadResult) {
+                await CreateImage({
+                    path: imageUploadResult.path,
+                    mimeType: image.mimetype,
+                    size: image.size,
+                    postId: post.id
+                });
+            }
 
             return res.status(201).json({
                 message: "Post criado com sucesso!",
@@ -95,7 +115,8 @@ class postController {
                 error: "Erro interno ao criar post."
             });
         }
-}
+    }
+
 
     async deletePost(req: any, res: any) {
         const {idPost} = req.params;
@@ -118,6 +139,85 @@ class postController {
 
             return res.status(500).json({ 
                 error: error,
+            });
+        }
+    }
+
+    async editPost(req: any, res: any) {
+        const { idPost } = req.params;
+
+        const {
+            title,
+            content,
+            type,
+            status,
+            date,
+            categoryName,
+            ideaId
+        } = req.body;
+
+        const userId = req.user.userId;
+        const image = req.file;
+
+        if (!idPost) {
+            return res.status(400).json({
+                error: "ID do post não fornecido."
+            });
+        }
+
+        if (!title || !content || !type || !status || !date || !categoryName) {
+            return res.status(400).json({
+                error: "Faltam informações obrigatórias."
+            });
+        }
+
+        try {
+            let imageUploadResult = null;
+
+            // Envia a nova imagem ao Supabase
+            if (image) {
+                imageUploadResult = await uploadImage(image);
+            }
+
+            // Atualiza os dados do post
+            const post = await EditPost({
+                id: idPost,
+                title,
+                content,
+                type,
+                status,
+                date,
+                userId,
+                categoryName,
+                ideaId
+            });
+
+            // Registra a nova imagem no banco
+            if (image && imageUploadResult) {
+                await CreateImage({
+                    path: imageUploadResult.path,
+                    mimeType: image.mimetype,
+                    size: image.size,
+                    postId: post.id
+                });
+            }
+
+            return res.status(200).json({
+                message: "Post editado com sucesso!",
+                post
+            });
+
+        } catch (error) {
+            if (error instanceof AppError) {
+                return res.status(error.statusCode).json({
+                    error: error.message
+                });
+            }
+
+            console.error("Erro ao editar post:", error);
+
+            return res.status(500).json({
+                error: "Erro interno ao editar post."
             });
         }
     }

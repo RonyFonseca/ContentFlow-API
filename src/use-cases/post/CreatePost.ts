@@ -1,15 +1,16 @@
+
 import prisma from "../../lib/prisma.js";
 import AppError from "../../utils/AppError.js";
-import CreateCategory from "../category/CreateCategory.js";
 
 type CreatePostData = {
     title: string;
     content: string;
     type: string;
     status: string;
-    date: any;
+    date: string;
     userId: string;
-    categoryName?: string;
+    ideaId?: string | null;
+    categoryName: string;
 };
 
 export default async function CreatePost(data: CreatePostData) {
@@ -20,23 +21,20 @@ export default async function CreatePost(data: CreatePostData) {
         status,
         date,
         userId,
+        ideaId,
         categoryName
     } = data;
 
-    if (!title || !content || !type || !status || !date) {
+    if (
+        !title?.trim() ||
+        !content?.trim() ||
+        !type?.trim() ||
+        !status?.trim() ||
+        !date?.trim() ||
+        !userId?.trim() ||
+        !categoryName?.trim()
+    ) {
         throw new AppError("Falta informação!", 400);
-    }
-
-    if (title.length > 40) {
-        throw new AppError("O título está muito longo!", 400);
-    }
-
-    if (content.length > 200) {
-        throw new AppError("O conteúdo está muito longo!", 400);
-    }
-
-    if (type.length > 15) {
-        throw new AppError("O tipo está muito longo!", 400);
     }
 
     const userExist = await prisma.user.findUnique({
@@ -44,40 +42,53 @@ export default async function CreatePost(data: CreatePostData) {
     });
 
     if (!userExist) {
-        throw new AppError("O autor não existe!", 400);
+        throw new AppError("O autor não existe!", 404);
     }
 
-    let categoryId: string | null = null;
+    let category = await prisma.category.findUnique({
+        where: {
+            userId_name: {
+                userId,
+                name: categoryName,
+            },
+        },
+    });
 
-    if (categoryName?.trim()) {
-        const name = categoryName.trim();
-
-        const categoryExist = await prisma.category.findUnique({
-            where: {
-                userId_name: {
-                    userId,
-                    name,
-                },
+    if (!category) {
+        category = await prisma.category.create({
+            data: {
+                name: categoryName,
+                userId,
             },
         });
-
-        const category = categoryExist ?? await CreateCategory({
-            name,
-            userId,
-        });
-
-        categoryId = category.id;
     }
 
     return prisma.post.create({
-        data: {
-            title,
-            content,
-            userId,
-            status,
-            type,
-            date,
-            categoryId,
-        },
-    });
+    data: {
+        title,
+        content,
+        userId,
+        status,
+        type,
+        date,
+        categoryId: category.id,
+        ideaId: ideaId ?? null,
+
+        images: ideaId
+            ? {
+                connect: await prisma.image.findMany({
+                    where: {
+                        ideaId,
+                    },
+                    select: {
+                        id: true,
+                    },
+                }),
+            }
+            : undefined,
+    },
+    include: {
+        images: true,
+    },
+});
 }
