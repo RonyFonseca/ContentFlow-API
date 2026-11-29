@@ -9,6 +9,8 @@ import { uploadImage } from "../use-cases/img/UploadImage.js";
 import CreateImage from "../use-cases/img/CreateImage.js";
 import GetPostById from "../use-cases/post/GetPostById.js";
 import EditPost from "../use-cases/post/EditPost.js";
+import CreateNotification from "../use-cases/notifications/CreateNotification.js";
+import UpdatePostReminder from "../use-cases/notifications/UpdatePostReminder.js";
 
 class postController {
     async getAllPosts(req: any, res: any) {
@@ -96,6 +98,26 @@ class postController {
                     postId: post.id
                 });
             }
+
+
+           const dataPublicacao = new Date(date);
+
+            if (isNaN(dataPublicacao.getTime())) {
+                throw new AppError("Data de publicação inválida.", 400);
+            }
+
+            // Calcula um dia antes da publicação
+            const dataLembrete = new Date(dataPublicacao);
+            dataLembrete.setUTCDate(dataLembrete.getUTCDate() - 1);
+
+            await CreateNotification({
+                title: "Publicação próxima!",
+                message: `Seu post "${post.title}" está programado para amanhã. Não esqueça de publicar!`,
+                type: "POST_REMINDER",
+                userId: post.userId,
+                postId: post.id,
+                scheduledFor: dataLembrete,
+            });
 
             return res.status(201).json({
                 message: "Post criado com sucesso!",
@@ -201,6 +223,14 @@ class postController {
                     postId: post.id
                 });
             }
+
+            // Atualiza ou cria o lembrete da publicação
+            await UpdatePostReminder({
+                postId: post.id,
+                userId,
+                title: post.title,
+                date,
+            });
 
             return res.status(200).json({
                 message: "Post editado com sucesso!",
