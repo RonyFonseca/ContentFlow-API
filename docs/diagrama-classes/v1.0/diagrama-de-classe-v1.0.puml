@@ -1,0 +1,238 @@
+﻿@startuml
+allowmixing
+title ContentFlow API — Diagrama de Classes v1.0
+left to right direction
+skinparam packageStyle rectangle
+skinparam linetype ortho
+hide empty members
+
+package "Persistência (Prisma)" {
+  class User <<model>> {
+    id: String
+    name: String
+    email: String
+    password: String
+    createdAt: DateTime
+    updatedAt: DateTime
+  }
+
+  class Category <<model>> {
+    id: String
+    name: String
+    createdAt: DateTime
+    updatedAt: DateTime
+    userId: String
+  }
+
+  class Idea <<model>> {
+    id: String
+    title: String
+    content: String
+    plannedDate: DateTime?
+    isPlanned: Boolean = false
+    createdAt: DateTime
+    updatedAt: DateTime
+    userId: String
+    categoryId: String?
+  }
+
+  class Post <<model>> {
+    id: String
+    title: String
+    content: String
+    status: String
+    type: String
+    date: String
+    createdAt: DateTime
+    updatedAt: DateTime
+    userId: String
+    categoryId: String?
+    ideaId: String?
+  }
+
+  class Image <<model>> {
+    id: String
+    path: String
+    mimeType: String
+    size: Int
+    createdAt: DateTime
+    postId: String?
+    ideaId: String?
+  }
+
+  class Notification <<model>> {
+    id: String
+    title: String
+    message: String
+    type: String
+    read: Boolean = false
+    createdAt: DateTime
+    scheduledFor: DateTime?
+    userId: String
+    postId: String?
+    ideaId: String?
+  }
+
+  note right of User
+    email @unique
+  end note
+
+  note right of Category
+    @@unique([userId, name])
+  end note
+
+  User "1" -- "0..*" Post : posts
+  User "1" -- "0..*" Category : categories
+  User "1" -- "0..*" Idea : ideas
+  User "1" -- "0..*" Notification : notifications
+  Category "0..1" -- "0..*" Post : category
+  Category "0..1" -- "0..*" Idea : category
+  Idea "0..1" -- "0..*" Image : idea
+  Post "0..1" -- "0..*" Image : images
+  Idea "0..1" -- "0..1" Post : post / ideaId único
+  Post "0..1" -- "0..*" Notification : notifications
+  Idea "0..1" -- "0..*" Notification : notifications
+}
+
+package "Controllers" {
+  class userController <<controller>> {
+    +getMe(req, res)
+    +loginUser(req, res)
+    +createUser(req, res)
+  }
+  class postController <<controller>> {
+    +getAllPosts(req, res)
+    +getPostById(req, res)
+    +createPost(req, res)
+    +editPost(req, res)
+    +deletePost(req, res)
+    +updatePost(req, res)
+    +updatePostCategory(req, res)
+  }
+  class IdeiaController <<controller>> {
+    +getAllIdeiasByUser(req, res)
+    +getIdeiaById(req, res)
+    +create(req, res)
+    +edit(req, res)
+    +delete(req, res)
+    +transformInPost(req, res, next)
+  }
+  class categoryController <<controller>> {
+    +createCategory(req, res)
+  }
+  component "NotificationController.ts\n<<módulo de funções>>\n\n+ createNotification(req, res)\n+ getNotificationsByUser(req, res)\n+ markNotificationAsRead(req, res)\n+ markAllNotificationsAsRead(req, res)" as NotificationController
+}
+
+package "Services" {
+  package "user" {
+    class CreateUser <<function>>
+    class LoginUser <<function>>
+    class GetMe <<function>>
+  }
+  package "post" {
+    class CreatePost <<function>>
+    class GetAllPostsById <<function>>
+    class GetPostById <<function>>
+    class EditPost <<function>>
+    class DeletePost <<function>>
+    class UpdatePost <<function>>
+    class UpdatePostCategory <<function>>
+  }
+  package "ideias" {
+    class CreateIdeia <<function>>
+    class getAllIdeiasByUser <<function>>
+    class GetIdeiaById <<function>>
+    class EditIdeia <<function>>
+    class DeleteIdeia <<function>>
+    class transformInPost <<function>>
+  }
+  package "category" {
+    class CreateCategory <<function>>
+  }
+  package "img" {
+    class uploadImage <<function>>
+    class CreateImage <<function>>
+    class GetImageUrl <<function>>
+  }
+  package "notifications" {
+    class CreateNotification <<function>>
+    class GetNotificationsByUser <<function>>
+    class MarkNotificationAsRead <<function>>
+    class MarkAllNotificationsAsRead <<function>>
+    class UpdatePostReminder <<function>>
+  }
+  package "utilitários (src/utils)" {
+    class hashPassword <<function>>
+    class verifyPassword <<function>>
+    class jwtGenerate <<function>>
+    class AppError {
+      +statusCode: number
+      +constructor(message: string, statusCode: number)
+    }
+    class Error <<built-in>>
+  }
+  component "Supabase Storage\n<<serviço externo>>" as SupabaseStorage
+}
+
+userController ..> GetMe
+userController ..> LoginUser
+userController ..> CreateUser
+userController ..> AppError
+postController ..> GetAllPostsById
+postController ..> GetPostById
+postController ..> CreatePost
+postController ..> EditPost
+postController ..> DeletePost
+postController ..> UpdatePost
+postController ..> UpdatePostCategory
+postController ..> uploadImage
+postController ..> CreateImage
+postController ..> CreateNotification
+postController ..> UpdatePostReminder
+postController ..> AppError
+IdeiaController ..> getAllIdeiasByUser : alias importado como GetAllIdeiasByUser
+IdeiaController ..> GetIdeiaById
+IdeiaController ..> CreateIdeia
+IdeiaController ..> EditIdeia
+IdeiaController ..> DeleteIdeia
+IdeiaController ..> transformInPost
+IdeiaController ..> uploadImage
+IdeiaController ..> CreateImage
+categoryController ..> CreateCategory
+categoryController ..> AppError
+NotificationController ..> CreateNotification
+NotificationController ..> GetNotificationsByUser
+NotificationController ..> MarkNotificationAsRead
+NotificationController ..> MarkAllNotificationsAsRead
+
+transformInPost ..> CreatePost
+GetPostById ..> GetImageUrl
+UpdatePostReminder ..> CreateNotification
+CreateUser ..> hashPassword
+CreateUser ..> jwtGenerate
+LoginUser ..> verifyPassword
+LoginUser ..> jwtGenerate
+DeletePost ..> SupabaseStorage
+uploadImage ..> SupabaseStorage
+GetImageUrl ..> SupabaseStorage
+
+DeletePost ..> AppError
+EditPost ..> AppError
+CreatePost ..> AppError
+CreateUser ..> AppError
+LoginUser ..> AppError
+GetMe ..> AppError
+CreateIdeia ..> AppError
+getAllIdeiasByUser ..> AppError
+EditIdeia ..> AppError
+DeleteIdeia ..> AppError
+GetIdeiaById ..> AppError
+transformInPost ..> AppError
+CreateCategory ..> AppError
+GetPostById ..> AppError
+UpdatePost ..> AppError
+UpdatePostCategory ..> AppError
+UpdatePostReminder ..> AppError
+
+AppError --|> Error
+@enduml
