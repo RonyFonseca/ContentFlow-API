@@ -22,7 +22,7 @@ const PORT = Number(process.env.PORT) || 5000;
 
 // Origens autorizadas
 const allowedOrigins = (
-  process.env.CORS_ORIGINS || 'http://localhost:3000' || "https://content-flow-web.vercel.app"
+  process.env.CORS_ORIGINS || 'http://localhost:3000',"https://content-flow-web.vercel.app"
 )
   .split(',')
   .map(origin => origin.trim());
